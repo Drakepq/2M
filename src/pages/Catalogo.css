@@ -1,0 +1,10 @@
+/* Catálogo dentro de "Mi cuenta" */
+.catalogo{min-width:0}
+.catalogo .t-bar{position:static;flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px;padding:0 0 16px;background:transparent;border:0;backdrop-filter:none}
+.catalogo .t-search{flex:1 1 260px;width:auto;height:auto;min-width:0}
+.catalogo .t-cats{flex:1 1 100%;flex-wrap:wrap;overflow:visible}
+.catalogo .t-sec{padding:18px 0 6px}
+.catalogo .t-sec:first-of-type{padding-top:6px}
+.catalogo .t-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+:root[data-theme="light"] .catalogo .t-bar{background:transparent;border:0}
+@media(max-width:760px){.catalogo .t-bar{gap:10px;padding-bottom:12px}.catalogo .t-search{flex:1 1 100%;padding:10px 14px;font-size:14px}.catalogo .t-cats{gap:6px}.catalogo .t-cats button{padding:7px 12px;font-size:12px}.catalogo .t-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.catalogo .tc{padding:10px}.catalogo .t-sec-head h2{font-size:18px}}

@@ -26,6 +26,7 @@ create table if not exists public.productos (
   category text not null default 'Abarrotes',
   unit text not null default 'unidad',
   price numeric(12,2) check (price is null or price >= 0),
+  expiration_date date,
   created_at timestamptz not null default now()
 );
 

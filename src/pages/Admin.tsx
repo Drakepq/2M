@@ -9,6 +9,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import AdminPromos from './AdminPromos'
 import AdminFotos from './AdminFotos'
+import FidelidadAdmin from './Fidelidad'
 import './Admin.css'
 
 type Customer = {
@@ -28,6 +29,7 @@ type Product = {
   category: string
   unit: string
   price: number | null
+  expiration_date?: string | null
 }
 
 type Order = {
@@ -63,6 +65,7 @@ type Section =
   | 'pendientes'
   | 'precios'
   | 'cuentas'
+  | 'fidelidad'
 
 const money = (n: number) =>
   `S/ ${Number(n || 0).toFixed(2)}`
@@ -72,6 +75,23 @@ const dateTime = (value: string) =>
     dateStyle: 'short',
     timeStyle: 'short'
   })
+
+const formatDateOnly = (value: string) =>
+  new Date(`${value}T00:00:00`).toLocaleDateString('es-PE', {
+    day: '2-digit', month: '2-digit', year: 'numeric'
+  })
+
+function expiryInfo(value?: string | null) {
+  if (!value) return { key: 'sin-fecha', label: 'SIN FECHA', days: null as number | null }
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const expiry = new Date(`${value}T00:00:00`)
+  const days = Math.ceil((expiry.getTime() - today.getTime()) / 86400000)
+  if (days < 0) return { key: 'expired', label: 'CADUCADO', days }
+  if (days <= 14) return { key: 'urgent', label: 'VENCE PRONTO', days }
+  if (days <= 30) return { key: 'warning', label: 'POR VENCER', days }
+  return { key: 'safe', label: 'VIGENTE', days }
+}
 
 /*
   Normaliza los textos para que:
@@ -124,6 +144,7 @@ export default function Admin() {
 
   const [newProduct, setNewProduct] = useState('')
   const [newPrice, setNewPrice] = useState('')
+  const [newExpirationDate, setNewExpirationDate] = useState('')
   const [newCategory, setNewCategory] = useState('Abarrotes')
 
   const [orderNotes, setOrderNotes] = useState('')
@@ -258,6 +279,16 @@ export default function Admin() {
 
     return text.includes(normalizedCatalogQuery)
   })
+
+  const expiryProducts = products
+    .filter(product => Boolean(product.expiration_date))
+    .sort((a, b) => (a.expiration_date || '').localeCompare(b.expiration_date || ''))
+  const expiryCounts = {
+    safe: expiryProducts.filter(p => expiryInfo(p.expiration_date).key === 'safe').length,
+    warning: expiryProducts.filter(p => expiryInfo(p.expiration_date).key === 'warning').length,
+    urgent: expiryProducts.filter(p => expiryInfo(p.expiration_date).key === 'urgent').length,
+    expired: expiryProducts.filter(p => expiryInfo(p.expiration_date).key === 'expired').length
+  }
 
   function goTo(next: Section) {
     setSection(next)
@@ -728,7 +759,8 @@ export default function Admin() {
           price:
             newPrice === ''
               ? null
-              : Number(newPrice)
+              : Number(newPrice),
+          expiration_date: newExpirationDate || null
         })
         .select()
         .single()
@@ -749,10 +781,26 @@ export default function Admin() {
 
     setNewProduct('')
     setNewPrice('')
+    setNewExpirationDate('')
 
     setMessage(
       'Producto agregado al catálogo de Supabase.'
     )
+  }
+
+  async function setExpirationDate(product: Product, value: string) {
+    setError('')
+    const expiration_date = value || null
+    const { error } = await supabase
+      .from('productos')
+      .update({ expiration_date })
+      .eq('id', product.id)
+    if (error) {
+      setError(`No se pudo actualizar el vencimiento de ${product.name}: ${error.message}`)
+      return
+    }
+    setProducts(old => old.map(item => item.id === product.id ? { ...item, expiration_date } : item))
+    setMessage(`Fecha de vencimiento actualizada: ${product.name}.`)
   }
 
   async function setPrice(
@@ -973,7 +1021,8 @@ const sectionTitles: Record<Section, string> = {
   precios: 'Productos y precios',
   cuentas: 'Listas guardadas',
   promociones: 'Promociones',
-  fotos: 'Fotografías de productos'
+  fotos: 'Fotografías de productos',
+  fidelidad: '2M Puntos'
 }
 
   return (
@@ -999,7 +1048,8 @@ const sectionTitles: Record<Section, string> = {
             ['precios', 'Productos y precios'],
             ['promociones', 'Promociones'],
             ['fotos', 'Fotos de productos'],
-            ['cuentas', 'Listas guardadas']
+            ['cuentas', 'Listas guardadas'],
+            ['fidelidad', '2M Puntos']
           ] as [Section, string][]).map(
             ([id, label]) => (
               <button
@@ -1152,6 +1202,36 @@ const sectionTitles: Record<Section, string> = {
                   Gestionar productos y precios
                 </button>
               </div>
+            </section>
+
+            <section className="admin-panel expiry-dashboard">
+              <div className="panel-heading">
+                <div>
+                  <h2>Control de vencimientos</h2>
+                  <p className="muted">Productos con fecha de vencimiento registrada</p>
+                </div>
+                <button className="admin-button secondary" onClick={() => goTo('precios')}>Ver más</button>
+              </div>
+              <div className="expiry-legend">
+                <span className="expiry-dot safe">{expiryCounts.safe} Vigentes</span>
+                <span className="expiry-dot warning">{expiryCounts.warning} Por vencer</span>
+                <span className="expiry-dot urgent">{expiryCounts.urgent} Vence pronto</span>
+                <span className="expiry-dot expired">{expiryCounts.expired} Caducados</span>
+              </div>
+              {expiryProducts.length ? (
+                <div className="expiry-dashboard-list">
+                  {expiryProducts.slice(0, 6).map(product => {
+                    const info = expiryInfo(product.expiration_date)
+                    return (
+                      <div className={`expiry-product-card ${info.key}`} key={product.id}>
+                        <strong>{product.name}</strong>
+                        <span className={`expiry-status ${info.key}`}>{info.label}</span>
+                        <small>Vence: {formatDateOnly(product.expiration_date!)}</small>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : <p className="muted">Aún no hay productos con fecha de vencimiento registrada.</p>}
             </section>
 
             <section className="admin-panel">
@@ -1803,6 +1883,15 @@ const sectionTitles: Record<Section, string> = {
                   />
                 </label>
 
+                <label>
+                  Fecha de vencimiento (opcional)
+                  <input
+                    type="date"
+                    value={newExpirationDate}
+                    onChange={e => setNewExpirationDate(e.target.value)}
+                  />
+                </label>
+
                 <div className="admin-form-actions">
                   <button
                     className="admin-button"
@@ -1844,7 +1933,7 @@ const sectionTitles: Record<Section, string> = {
                 {catalogProducts.map(
                   product => (
                     <div
-                      className="product-row"
+                      className={`product-row expiry-product-row ${expiryInfo(product.expiration_date).key}`}
                       key={product.id}
                     >
                       <span>
@@ -1855,6 +1944,11 @@ const sectionTitles: Record<Section, string> = {
                         <small>
                           {product.category} ·{' '}
                           {product.unit}
+                        </small>
+                        <small className={`expiry-inline ${expiryInfo(product.expiration_date).key}`}>
+                          {product.expiration_date
+                            ? `${expiryInfo(product.expiration_date).label} · Vence: ${formatDateOnly(product.expiration_date)}`
+                            : 'Sin fecha de vencimiento'}
                         </small>
                       </span>
 
@@ -1915,6 +2009,20 @@ const sectionTitles: Record<Section, string> = {
                         />
                       </label>
 
+                      <label className="price-edit expiry-date-edit">
+                        <span>Fecha de vencimiento</span>
+                        <input
+                          type="date"
+                          key={`${product.id}-${product.expiration_date || 'none'}`}
+                          defaultValue={product.expiration_date || ''}
+                          onBlur={e => {
+                            if (e.target.value !== (product.expiration_date || '')) {
+                              void setExpirationDate(product, e.target.value)
+                            }
+                          }}
+                        />
+                      </label>
+
                       <button
                         type="button"
                         className="admin-button secondary"
@@ -1951,6 +2059,7 @@ const sectionTitles: Record<Section, string> = {
 
         {section === 'promociones' && <AdminPromos />}
         {section === 'fotos' && <AdminFotos />}
+        {section === 'fidelidad' && <FidelidadAdmin />}
 
         {section === 'pendientes' && (
           <section className="admin-panel">

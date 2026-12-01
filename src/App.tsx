@@ -8,6 +8,7 @@ import Cliente from './pages/Cliente'
 import Verificado from './pages/Verificado'
 import Admin from './pages/Admin'
 import Tienda from './pages/Tienda'
+import { FidelidadCliente } from './pages/Fidelidad'
 import './store.css'
 
 function AdminDenied() {
@@ -123,6 +124,8 @@ export default function App() {
 
       {/* Destino del enlace de confirmación del correo */}
       <Route path="/cliente/verificado" element={<Verificado />} />
+
+      <Route path="/cliente/puntos" element={!userId ? <Navigate to="/acceso" replace /> : !roleReady ? <div className="auth-loading">Verificando cuenta…</div> : isAdmin ? <Navigate to="/admin" replace /> : <FidelidadCliente />} />
 
       <Route path="/cliente" element={
         !userId ? <Navigate to="/acceso" replace />

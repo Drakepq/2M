@@ -33,3 +33,9 @@
 :root[data-theme="light"] .theme-picker button{color:#55554e}
 :root[data-theme="light"] .theme-picker button.selected{background:#c79b3b;color:#fff}
 @media(max-width:520px){.theme-picker{right:10px;bottom:10px}.theme-picker span{display:none}}
+
+/* Microinteracciones discretas: respuesta visual sin animación continua. */
+button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent }
+button,a{transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold,#d7b46a);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){html:focus-within{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
